@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PrimeDJ — Request. Tip. Connect.</title>
-  <script src="https://www.paypal.com/sdk/js?client-id=BAADQ_dyJQtlVR371zJSoPwKJypEnGZ4vvDatRl2sUqySQY8o4JeTaDEe18IPlUALxF-NIwQikX4qTg1Zc&currency=USD"></script>
+  <!-- PayPal JS SDK is loaded from the official URL by loadPaypalSdk() below, once we know the DJ's setup -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;600;700&display=swap" rel="stylesheet">
   <style>
@@ -185,6 +185,7 @@
         <div class="status-icon" id="statusIcon">⏳</div>
         <div class="status-text" id="statusText">Request Sent!</div>
         <div class="status-sub" id="statusSub">Waiting for DJ to respond...</div>
+        <div class="status-sub" id="paymentDetail" style="display:none"></div>
       </div>
       <div class="follow-card">
         <div class="follow-emoji">🎧</div>
@@ -200,7 +201,10 @@
 </div>
 
 <script>
-  const API = 'https://primedj-server-production.up.railway.app';
+  // Production server by default. Only the Vercel preview of the "partner" git branch uses the sandbox server.
+  const PROD_API = 'https://primedj-server-production.up.railway.app';
+  const SANDBOX_API = 'https://primedj-server-production-5cc48d9e.up.railway.app';
+  const API = location.hostname.includes('-git-partner-') ? SANDBOX_API : PROD_API;
 
   const pathParts = window.location.pathname.split('/').filter(Boolean);
   const isDJPage = pathParts[0] === 'dj' && pathParts[1];
@@ -223,6 +227,34 @@
     let paypalButtonsRendered = false;
     let promoApplied = false;
     let appliedPromoCode = '';
+    let partnerMode = false;
+    let paypalReady = true;
+    let sdkPromise = null;
+
+    const LEGACY_PAYPAL_CLIENT_ID = 'BAADQ_dyJQtlVR371zJSoPwKJypEnGZ4vvDatRl2sUqySQY8o4JeTaDEe18IPlUALxF-NIwQikX4qTg1Zc';
+    const PARTNER_BN_CODE = 'DESIBYNATUREINC_SP_PPCP';
+
+    // Load the PayPal JS SDK from the official URL (never a saved copy).
+    function loadPaypalSdk(dj) {
+      if (sdkPromise) return sdkPromise;
+      sdkPromise = new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        if (partnerMode) {
+          s.src = 'https://www.paypal.com/sdk/js?client-id=' + encodeURIComponent(dj.paypalClientId) +
+            '&merchant-id=' + encodeURIComponent(dj.paypalMerchantId) +
+            '&components=buttons&currency=USD&intent=capture&commit=true';
+          s.setAttribute('data-partner-attribution-id', PARTNER_BN_CODE);
+        } else {
+          s.src = 'https://www.paypal.com/sdk/js?client-id=' + LEGACY_PAYPAL_CLIENT_ID + '&currency=USD';
+        }
+        s.onload = resolve;
+        s.onerror = () => { sdkPromise = null; reject(new Error('PayPal failed to load')); };
+        document.head.appendChild(s);
+      });
+      return sdkPromise;
+    }
+    let currentDj = null;
+    let lastPayment = null;
 
     window.applyPromo = async function() {
       const code = document.getElementById('promoCode').value.trim();
@@ -284,6 +316,7 @@
       container.innerHTML = '';
       paypal.Buttons({
         style: { layout: 'horizontal', height: 45 },
+        appSwitchWhenAvailable: true,
         createOrder: async function() {
           const songName = document.getElementById('songName').value.trim();
           if (!songName) {
@@ -301,15 +334,27 @@
             }),
           });
           const data = await res.json();
+          if (!res.ok || !data.orderId) {
+            document.getElementById('errorMsg').textContent = data.error || 'Could not start payment. Please try again.';
+            throw new Error(data.error || 'create-order failed');
+          }
           return data.orderId;
+        },
+        onCancel: function() {
+          document.getElementById('errorMsg').textContent = 'Payment cancelled. You can try again or tap Skip.';
         },
         onApprove: async function(data) {
           const res = await fetch(`${API}/api/paypal/capture-order`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ orderId: data.orderID }),
+            body: JSON.stringify({ orderId: data.orderID, djId: currentDjId || djId }),
           });
           const captureData = await res.json();
+          if (!res.ok) {
+            document.getElementById('errorMsg').textContent = captureData.error || 'Payment could not be completed.';
+            return;
+          }
+          lastPayment = captureData;
           const tipAmount = getCurrentTip();
           await saveRequest(tipAmount, captureData.id);
         },
@@ -332,10 +377,21 @@
       if (tip > 0) {
         document.getElementById('cardSection').style.display = 'block';
         document.getElementById('submitBtn').style.display = 'none';
-        if (!paypalButtonsRendered) {
-          renderPaypalButtons();
-          paypalButtonsRendered = true;
+        if (partnerMode && !paypalReady) {
+          // DJ has not finished connecting PayPal: do not render PayPal checkout for them
+          document.getElementById('cardSection').style.display = 'none';
+          document.getElementById('errorMsg').textContent = 'This DJ can’t accept PayPal tips yet. Tap Skip to send a free request.';
+          return;
         }
+        document.getElementById('errorMsg').textContent = '';
+        loadPaypalSdk(currentDj).then(() => {
+          if (!paypalButtonsRendered) {
+            renderPaypalButtons();
+            paypalButtonsRendered = true;
+          }
+        }).catch(() => {
+          document.getElementById('errorMsg').textContent = 'PayPal could not load. Please refresh and try again.';
+        });
       } else {
         document.getElementById('cardSection').style.display = 'none';
         document.getElementById('submitBtn').style.display = 'block';
@@ -374,6 +430,15 @@
       if (!usePromo) markFreeRequestUsed();
       document.getElementById('requestForm').style.display = 'none';
       document.getElementById('statusCard').style.display = 'block';
+      const detail = document.getElementById('paymentDetail');
+      if (lastPayment && paymentIntentId) {
+        const src = lastPayment.paymentSource === 'venmo' ? 'Venmo' : 'PayPal';
+        detail.textContent = 'Paid with ' + src + (lastPayment.payerEmail ? ' (' + lastPayment.payerEmail + ')' : '') + ' • $' + Number(tipAmount).toFixed(2) + ' tip';
+        detail.style.display = 'block';
+      } else {
+        detail.style.display = 'none';
+      }
+      lastPayment = null;
       statusInterval = setInterval(checkStatus, 5000);
     }
 
@@ -402,6 +467,9 @@
         const dj = await res.json();
         currentDjId = dj.id;
         currentDjPaypalMerchantId = dj.paypalMerchantId || null;
+        currentDj = dj;
+        partnerMode = !!dj.partnerMode;
+        paypalReady = dj.paypalReady !== false;
         document.getElementById('djName').textContent = dj.name;
         document.getElementById('followDjName').textContent = dj.name;
         if (dj.isLive) {
