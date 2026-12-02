@@ -62,6 +62,7 @@
 
     <div id="connectedView" class="card">
       <div id="statusMsg" class="msg"></div>
+      <div class="row"><span>PayPal account name</span><span id="ppName">—</span></div>
       <div class="row"><span>PayPal email</span><span id="ppEmail">—</span></div>
       <div class="row"><span>PayPal account ID</span><span id="ppId">—</span></div>
       <div class="row"><span>Permissions granted to PrimeDJ</span><span id="ppScopes">—</span></div>
@@ -120,7 +121,8 @@
         return;
       }
       $('connectedView').style.display = 'block';
-      $('ppEmail').textContent = s.email || '—';
+      $('ppName').textContent = s.legalName || '—';
+      $('ppEmail').textContent = s.email || 'Shown on your PayPal account';
       $('ppId').textContent = s.merchantId || '—';
       $('ppScopes').textContent = (s.scopes && s.scopes.length) ? s.scopes.length + ' permission(s) granted' : 'None';
       const m = $('statusMsg');
