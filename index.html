@@ -351,7 +351,9 @@
           });
           const captureData = await res.json();
           if (!res.ok) {
-            document.getElementById('errorMsg').textContent = captureData.error || 'Payment could not be completed.';
+            const d = captureData.detail;
+            document.getElementById('errorMsg').textContent = (captureData.error || 'Payment could not be completed.') +
+              (d ? ' [' + [d.name, (d.issues || []).join('/'), d.debug_id].filter(Boolean).join(' | ') + ']' : '');
             return;
           }
           lastPayment = captureData;
