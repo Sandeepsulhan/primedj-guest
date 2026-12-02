@@ -126,6 +126,10 @@
       const m = $('statusMsg');
       m.textContent = s.message;
       m.className = 'msg ' + (s.ready ? 'ok' : 'warn');
+      // Temporary: add ?debug=1 to the page address to see which fields PayPal returned
+      if (new URLSearchParams(location.search).get('debug') === '1') {
+        banner('PayPal fields: ' + (s.debugFields || []).join(', ') + ' | email-like: ' + ((s.debugEmailFields || []).join(', ') || 'none'), 'info');
+      }
     } catch (e) {
       banner(e.message, 'warn');
     }
