@@ -318,7 +318,7 @@
       const container = document.getElementById('paypal-button-container');
       container.innerHTML = '';
       paypal.Buttons({
-        style: { layout: 'horizontal', height: 45 },
+        style: { layout: 'horizontal', height: 45, tagline: false },
         appSwitchWhenAvailable: true,
         createOrder: async function() {
           const songName = document.getElementById('songName').value.trim();
