@@ -118,6 +118,10 @@
       const s = await api('/api/partner/status');
       if (!s.connected) {
         $('notConnectedView').style.display = 'block';
+        // Came back from PayPal but nothing got connected
+        if (new URLSearchParams(location.search).get('status')) {
+          banner("PayPal setup wasn't completed, so your account is not connected. Click Connect PayPal to try again.", 'warn');
+        }
         return;
       }
       $('connectedView').style.display = 'block';
