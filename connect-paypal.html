@@ -66,6 +66,14 @@
       <div class="row"><span>PayPal email</span><span id="ppEmail">—</span></div>
       <div class="row"><span>PayPal account ID</span><span id="ppId">—</span></div>
       <div class="row"><span>Permissions granted to PrimeDJ</span><span id="ppScopes">—</span></div>
+      <div class="row" style="align-items:center;">
+        <span>Pay Later offers<br><small style="color:#ffffff55;font-size:12px;">Lets guests pay over time. You still get paid in full, up front.</small></span>
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+          <input type="checkbox" id="payLaterToggle" style="width:20px;height:20px;" />
+          <span id="payLaterLabel">On</span>
+        </label>
+      </div>
+      <p class="small" style="margin:12px 0 4px;">Need to refund a tip later? Open the payment in your PayPal account and refund it there.</p>
       <button class="btn btn-secondary" id="refreshBtn">Refresh status</button>
       <button class="btn btn-danger" id="disconnectBtn">Disconnect PayPal</button>
     </div>
@@ -131,6 +139,8 @@
       $('ppEmail').textContent = s.email || 'Shown on your PayPal account';
       $('ppId').textContent = s.merchantId || '—';
       $('ppScopes').textContent = (s.scopes && s.scopes.length) ? s.scopes.length + ' permission(s) granted' : 'None';
+      $('payLaterToggle').checked = s.payLaterEnabled !== false;
+      $('payLaterLabel').textContent = $('payLaterToggle').checked ? 'On' : 'Off';
       const m = $('statusMsg');
       m.textContent = s.message;
       m.className = 'msg ' + (s.ready ? 'ok' : 'warn');
@@ -183,6 +193,18 @@
   };
 
   $('refreshBtn').onclick = loadStatus;
+
+  $('payLaterToggle').onchange = async () => {
+    const on = $('payLaterToggle').checked;
+    try {
+      await api('/api/partner/settings', { method: 'POST', body: JSON.stringify({ payLaterEnabled: on }) });
+      $('payLaterLabel').textContent = on ? 'On' : 'Off';
+      banner(on ? 'Pay Later offers are on for your page.' : 'Pay Later offers are off for your page.', 'info');
+    } catch (e) {
+      $('payLaterToggle').checked = !on;
+      banner(e.message, 'warn');
+    }
+  };
 
   $('disconnectBtn').onclick = async () => {
     if (!confirm('Disconnecting your PayPal account will prevent you from offering PayPal services and products on your page. Do you wish to continue?')) return;

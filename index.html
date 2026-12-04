@@ -138,6 +138,7 @@
       <div class="eq-bar"></div><div class="eq-bar"></div><div class="eq-bar"></div>
       <div class="eq-bar"></div><div class="eq-bar"></div>
     </div>
+    <div id="ppBanner" style="display:none;margin-top:10px;font-size:12px;font-weight:700;color:#ffffffb3;letter-spacing:0.5px;">We accept PayPal and Venmo</div>
   </div>
 
   <div class="container">
@@ -242,8 +243,10 @@
         if (partnerMode) {
           s.src = 'https://www.paypal.com/sdk/js?client-id=' + encodeURIComponent(dj.paypalClientId) +
             '&merchant-id=' + encodeURIComponent(dj.paypalMerchantId) +
-            '&components=buttons&currency=USD&intent=capture&commit=true';
+            '&components=buttons&currency=USD&intent=capture&commit=true' +
+            (dj.payLaterEnabled === false ? '&disable-funding=paylater' : '');
           s.setAttribute('data-partner-attribution-id', PARTNER_BN_CODE);
+          s.setAttribute('data-page-type', 'checkout');
         } else {
           s.src = 'https://www.paypal.com/sdk/js?client-id=' + LEGACY_PAYPAL_CLIENT_ID + '&currency=USD';
         }
@@ -474,6 +477,8 @@
         paypalReady = dj.paypalReady !== false;
         document.getElementById('djName').textContent = dj.name;
         document.getElementById('followDjName').textContent = dj.name;
+        // "We accept PayPal and Venmo" banner: only when this DJ can actually take PayPal tips
+        document.getElementById('ppBanner').style.display = (partnerMode && paypalReady) ? 'block' : 'none';
         if (dj.isLive) {
           document.getElementById('liveBadge').style.display = 'inline-flex';
           document.getElementById('offlineBadge').style.display = 'none';
